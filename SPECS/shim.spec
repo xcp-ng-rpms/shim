@@ -48,6 +48,8 @@ This package contains the dev-signed version.
 %fetchcert -c SHIM_EMBEDDED_SIGN_KEY_XS9 -o pub.cer
 grep -q shim.xs data/sbat.csv ||
     echo 'shim.xs,1,Cloud Software Group,shim,%{version}-%{release},mailto:security@xenserver.com' >> data/sbat.csv
+grep -q shim.xcpng data/sbat.csv ||
+    echo 'shim.xcpng,1,XCP-ng,%{name},%{version}-%{release},https://github.com/xcp-ng-rpms/shim/' >> data/sbat.csv
 make POST_PROCESS_PE_FLAGS=-n VENDOR_CERT_FILE=pub.cer IGNORE_MM_MISSING=1
 
 if [ "%{_is_development_build}" = "true" ]; then
@@ -91,6 +93,9 @@ cp fbx64-signed.efi %{buildroot}/boot/efi/EFI/BOOT/fbx64.efi
 /boot/efi/EFI/xenserver/mmx64.efi
 
 %changelog
+* Mon Nov 30 2026 Corentin Oparowski <corentin.oparowski@vates.tech> - 16.1-5
+- Add shim.xcpng SBAT entry
+
 * Thu Oct 09 2025 Ross Lagerwall <ross.lagerwall@citrix.com> - 16.1-4
 - Fix key usage in %check
 
