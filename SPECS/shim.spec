@@ -15,17 +15,19 @@ Release: %{?xsrel}%{?dist}
 License: BSD
 Source0: shim-16.1.tar.bz2
 Source1: BOOTX64.CSV
+# Public sb-test certificate (DER), embedded as shim's vendor certificate
+Source2: sb-test.cer
 Patch0: ignore-mm-missing.patch
 Patch1: 0001-pe-Fix-PF-in-GRUB-after-memattrs-call.patch
 
-BuildRequires: xssign-macros
+BuildRequires: gcc
 Requires: certwrapper
 Conflicts: grub <= 2.12-5
 
 %description
 Initial UEFI bootloader that handles chaining to a trusted full bootloader
-under secure boot environments. This package contains the dev-signed
-version.
+under secure boot environments. The binaries are unsigned: signing is
+done as a separate step, outside of the package build.
 
 %package unsigned
 Summary: Unsigned first-stage UEFI bootloader
@@ -39,47 +41,28 @@ Summary: Mok Manager
 
 %description mokmanager
 Contains the mmx64.efi executable for enrolling Machine Owner Keys.
-This package contains the dev-signed version.
+The binary is unsigned: signing is done as a separate step.
 
 %prep
 %autosetup -p1
 
 %build
-%fetchcert -c SHIM_EMBEDDED_SIGN_KEY_XS9 -o pub.cer
 grep -q shim.xs data/sbat.csv ||
     echo 'shim.xs,1,Cloud Software Group,shim,%{version}-%{release},mailto:security@xenserver.com' >> data/sbat.csv
 grep -q shim.xcpng data/sbat.csv ||
     echo 'shim.xcpng,1,XCP-ng,%{name},%{version}-%{release},https://github.com/xcp-ng-rpms/shim/' >> data/sbat.csv
-make POST_PROCESS_PE_FLAGS=-n VENDOR_CERT_FILE=pub.cer IGNORE_MM_MISSING=1
-
-if [ "%{_is_development_build}" = "true" ]; then
-    KEY_SUFFIX=
-else
-    KEY_SUFFIX=_TMP
-fi
-%sign -c SHIM_SIGN_KEY_XS9${KEY_SUFFIX} -i shimx64.efi -o shimx64-signed.efi
-%sign -c SHIM_EMBEDDED_SIGN_KEY_XS9 -i fbx64.efi -o fbx64-signed.efi
-%sign -c SHIM_EMBEDDED_SIGN_KEY_XS9 -i mmx64.efi -o mmx64-signed.efi
-
-%check
-if [ "%{_is_development_build}" = "true" ]; then
-    KEY_SUFFIX=
-else
-    KEY_SUFFIX=_TMP
-fi
-%fetchcert -c SHIM_SIGN_KEY_XS9${KEY_SUFFIX} -o shim_sign_key.cer
-pesigcheck -c shim_sign_key.cer -n 0 -i shimx64-signed.efi
+make POST_PROCESS_PE_FLAGS=-n VENDOR_CERT_FILE=%{SOURCE2} IGNORE_MM_MISSING=1
 
 %install
 mkdir -p %{buildroot}/boot/efi/EFI/xenserver
 cp shimx64.efi %{buildroot}/boot/efi/EFI/xenserver/shimx64-unsigned.efi
-cp shimx64-signed.efi %{buildroot}/boot/efi/EFI/xenserver/shimx64.efi
-cp mmx64-signed.efi %{buildroot}/boot/efi/EFI/xenserver/mmx64.efi
+cp shimx64.efi %{buildroot}/boot/efi/EFI/xenserver/shimx64.efi
+cp mmx64.efi %{buildroot}/boot/efi/EFI/xenserver/mmx64.efi
 install -m 644 %{SOURCE1} %{buildroot}/boot/efi/EFI/xenserver
 
 mkdir -p %{buildroot}/boot/efi/EFI/BOOT
-cp shimx64-signed.efi %{buildroot}/boot/efi/EFI/BOOT/BOOTX64.EFI
-cp fbx64-signed.efi %{buildroot}/boot/efi/EFI/BOOT/fbx64.efi
+cp shimx64.efi %{buildroot}/boot/efi/EFI/BOOT/BOOTX64.EFI
+cp fbx64.efi %{buildroot}/boot/efi/EFI/BOOT/fbx64.efi
 
 %files
 /boot/efi/EFI/BOOT
@@ -95,6 +78,8 @@ cp fbx64-signed.efi %{buildroot}/boot/efi/EFI/BOOT/fbx64.efi
 %changelog
 * Mon Nov 30 2026 Corentin Oparowski <corentin.oparowski@vates.tech> - 16.1-5
 - Add shim.xcpng SBAT entry
+- Embed the sb-test certificate as vendor certificate
+- Build unsigned binaries: signing is done separately
 
 * Thu Oct 09 2025 Ross Lagerwall <ross.lagerwall@citrix.com> - 16.1-4
 - Fix key usage in %check
